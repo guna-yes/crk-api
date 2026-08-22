@@ -43,6 +43,12 @@ export class ProductSchemaClass {
 
   @Prop({ type: String, default: null })
   imageUrl!: string | null;
+
+  @Prop({ type: Buffer, default: null })
+  imageData!: Buffer | null;
+
+  @Prop({ type: String, default: null })
+  imageMimeType!: string | null;
 }
 
 export const ProductSchema = SchemaFactory.createForClass(ProductSchemaClass);

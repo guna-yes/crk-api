@@ -13,7 +13,7 @@ import { Product } from './product.entity';
 import { ProductDocument, ProductSchemaClass } from './schemas/product.schema';
 import { SEED_PRODUCTS } from './seed-products';
 
-const EXCLUDE_MONGO_ID = '-_id';
+const PUBLIC_PROJECTION = '-_id -imageData -imageMimeType';
 
 @Injectable()
 export class ProductsService implements OnModuleInit {
@@ -37,7 +37,7 @@ export class ProductsService implements OnModuleInit {
   findAll(): Promise<Product[]> {
     return this.productModel
       .find()
-      .select(EXCLUDE_MONGO_ID)
+      .select(PUBLIC_PROJECTION)
       .lean<Product[]>()
       .exec();
   }
@@ -45,7 +45,7 @@ export class ProductsService implements OnModuleInit {
   async findOne(id: string): Promise<Product> {
     const product = await this.productModel
       .findOne({ id })
-      .select(EXCLUDE_MONGO_ID)
+      .select(PUBLIC_PROJECTION)
       .lean<Product>()
       .exec();
     if (!product) {
@@ -77,7 +77,7 @@ export class ProductsService implements OnModuleInit {
   async update(id: string, dto: UpdateProductDto): Promise<Product> {
     const updated = await this.productModel
       .findOneAndUpdate({ id }, dto, { new: true })
-      .select(EXCLUDE_MONGO_ID)
+      .select(PUBLIC_PROJECTION)
       .lean<Product>()
       .exec();
     if (!updated) {
@@ -86,16 +86,37 @@ export class ProductsService implements OnModuleInit {
     return updated;
   }
 
-  async setImage(id: string, imageUrl: string): Promise<Product> {
+  async setImage(
+    id: string,
+    imageData: Buffer,
+    imageMimeType: string,
+  ): Promise<Product> {
     const updated = await this.productModel
-      .findOneAndUpdate({ id }, { imageUrl }, { new: true })
-      .select(EXCLUDE_MONGO_ID)
+      .findOneAndUpdate(
+        { id },
+        { imageUrl: `/api/products/${id}/image`, imageData, imageMimeType },
+        { new: true },
+      )
+      .select(PUBLIC_PROJECTION)
       .lean<Product>()
       .exec();
     if (!updated) {
       throw new NotFoundException(`Product ${id} not found`);
     }
     return updated;
+  }
+
+  async getImage(
+    id: string,
+  ): Promise<{ data: Buffer; mimeType: string } | null> {
+    const product = await this.productModel
+      .findOne({ id })
+      .select('imageData imageMimeType')
+      .exec();
+    if (!product?.imageData || !product.imageMimeType) {
+      return null;
+    }
+    return { data: product.imageData, mimeType: product.imageMimeType };
   }
 
   async remove(id: string): Promise<void> {

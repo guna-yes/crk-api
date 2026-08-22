@@ -4,14 +4,17 @@ import {
   Controller,
   Delete,
   Get,
+  NotFoundException,
   Param,
   Patch,
   Post,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -31,6 +34,19 @@ export class ProductsController {
   @Get(':id')
   findOne(@Param('id') id: string): Promise<Product> {
     return this.productsService.findOne(id);
+  }
+
+  @Get(':id/image')
+  async getImage(
+    @Param('id') id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const image = await this.productsService.getImage(id);
+    if (!image) {
+      throw new NotFoundException(`No image for product ${id}`);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.type(image.mimeType).send(image.data);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -65,6 +81,6 @@ export class ProductsController {
     if (!file) {
       throw new BadRequestException('An image file is required.');
     }
-    return this.productsService.setImage(id, `/uploads/${file.filename}`);
+    return this.productsService.setImage(id, file.buffer, file.mimetype);
   }
 }
