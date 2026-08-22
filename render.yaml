@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: crk-furnitures-api
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_DEFAULT_PASSWORD
+        sync: false
