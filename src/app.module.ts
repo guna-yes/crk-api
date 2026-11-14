@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { ProductsModule } from './products/products.module';
 import { LeadsModule } from './leads/leads.module';
 import { AuthModule } from './auth/auth.module';
+import { GalleryModule } from './gallery/gallery.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { AuthModule } from './auth/auth.module';
     AuthModule,
     ProductsModule,
     LeadsModule,
+    GalleryModule,
   ],
   controllers: [AppController],
   providers: [],
