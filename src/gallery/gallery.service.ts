@@ -41,6 +41,7 @@ export class GalleryService implements OnModuleInit {
     const isVideo = item.mediaType === 'video';
     return {
       ...item,
+      mediaType: isVideo ? 'video' : 'image',
       imageUrl: isVideo ? '' : `/api/gallery/${item.id}/image`,
       videoUrl: isVideo ? `/api/gallery/${item.id}/video` : null,
     };
