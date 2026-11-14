@@ -1,4 +1,6 @@
-import { IsArray, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsArray, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+
+export const GALLERY_SECTIONS = ['story', 'about', 'work'] as const;
 
 export class CreateGalleryItemDto {
   @IsOptional()
@@ -10,6 +12,10 @@ export class CreateGalleryItemDto {
   @IsString()
   @MaxLength(240)
   caption?: string;
+
+  @IsOptional()
+  @IsIn(GALLERY_SECTIONS)
+  section?: (typeof GALLERY_SECTIONS)[number];
 }
 
 export class UpdateGalleryItemDto extends CreateGalleryItemDto {}

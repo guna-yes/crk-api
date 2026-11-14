@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseGuards,
@@ -30,8 +31,8 @@ export class GalleryController {
   constructor(private readonly gallery: GalleryService) {}
 
   @Get()
-  findAll(): Promise<GalleryItem[]> {
-    return this.gallery.findAll();
+  findAll(@Query('section') section?: string): Promise<GalleryItem[]> {
+    return this.gallery.findAll(section);
   }
 
   @Get(':id/image')

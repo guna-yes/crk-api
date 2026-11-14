@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { randomUUID } from 'crypto';
@@ -15,11 +15,17 @@ import {
 const PUBLIC_PROJECTION = '-_id -imageData -imageMimeType';
 
 @Injectable()
-export class GalleryService {
+export class GalleryService implements OnModuleInit {
   constructor(
     @InjectModel(GalleryItemSchemaClass.name)
     private readonly model: Model<GalleryItemDocument>,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.model
+      .updateMany({ section: { $exists: false } }, { section: 'work' })
+      .exec();
+  }
 
   private withUrl(
     item: Omit<GalleryItem, 'imageUrl'>,
@@ -27,11 +33,11 @@ export class GalleryService {
     return { ...item, imageUrl: `/api/gallery/${item.id}/image` };
   }
 
-  async findAll(): Promise<GalleryItem[]> {
+  async findAll(section?: string): Promise<GalleryItem[]> {
     const items = await this.model
-      .find()
+      .find(section ? { section } : {})
       .select(PUBLIC_PROJECTION)
-      .sort({ order: 1 })
+      .sort({ section: 1, order: 1 })
       .lean<Omit<GalleryItem, 'imageUrl'>[]>()
       .exec();
     return items.map((i) => this.withUrl(i));
@@ -42,15 +48,17 @@ export class GalleryService {
     imageData: Buffer,
     imageMimeType: string,
   ): Promise<GalleryItem> {
-    const last = await this.model.findOne().sort({ order: -1 }).exec();
+    const section = dto.section ?? 'work';
+    const last = await this.model.findOne({ section }).sort({ order: -1 }).exec();
     const item = {
       id: `g_${randomUUID()}`,
       title: dto.title ?? '',
       caption: dto.caption ?? '',
       order: (last?.order ?? -1) + 1,
+      section,
     };
     await this.model.create({ ...item, imageData, imageMimeType });
-    return this.withUrl(item);
+    return this.withUrl(item as Omit<GalleryItem, 'imageUrl'>);
   }
 
   async update(id: string, dto: UpdateGalleryItemDto): Promise<GalleryItem> {

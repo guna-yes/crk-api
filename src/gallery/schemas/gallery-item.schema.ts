@@ -17,6 +17,9 @@ export class GalleryItemSchemaClass {
   @Prop({ default: 0 })
   order!: number;
 
+  @Prop({ default: 'work', index: true })
+  section!: string;
+
   @Prop({ type: Buffer, required: true })
   imageData!: Buffer;
 
