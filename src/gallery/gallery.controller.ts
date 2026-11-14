@@ -9,13 +9,14 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { GalleryService } from './gallery.service';
 import type { GalleryItem } from './gallery.entity';
 import {
@@ -23,7 +24,11 @@ import {
   ReorderGalleryDto,
   UpdateGalleryItemDto,
 } from './dto/gallery.dto';
-import { productImageMulterOptions } from '../products/product-image.multer';
+import {
+  IMAGE_TYPES,
+  MAX_IMAGE_BYTES,
+  galleryMediaMulterOptions,
+} from './gallery-media.multer';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('gallery')
@@ -43,15 +48,54 @@ export class GalleryController {
     res.type(image.mimeType).send(image.data);
   }
 
+  @Get(':id/video')
+  async getVideo(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    const video = await this.gallery.getVideo(id);
+    if (!video) throw new NotFoundException(`No video for ${id}`);
+    const total = video.length;
+    const match = /bytes=(\d*)-(\d*)/.exec(req.headers.range ?? '');
+    let start = 0;
+    let end = total - 1;
+    if (match) {
+      if (match[1]) start = parseInt(match[1], 10);
+      if (match[2]) end = Math.min(parseInt(match[2], 10), total - 1);
+      if (!match[1] && match[2]) {
+        start = Math.max(total - parseInt(match[2], 10), 0);
+        end = total - 1;
+      }
+      if (start > end || start >= total) {
+        res.status(416).setHeader('Content-Range', `bytes */${total}`).end();
+        return;
+      }
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+    }
+    res.setHeader('Content-Type', video.mimeType);
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Content-Length', String(end - start + 1));
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    video.bucket
+      .openDownloadStream(video.fileId, { start, end: end + 1 })
+      .on('error', () => res.end())
+      .pipe(res);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post()
-  @UseInterceptors(FileInterceptor('image', productImageMulterOptions))
+  @UseInterceptors(FileInterceptor('image', galleryMediaMulterOptions))
   create(
     @Body() dto: CreateGalleryItemDto,
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<GalleryItem> {
-    if (!file) throw new BadRequestException('An image file is required.');
-    return this.gallery.create(dto, file.buffer, file.mimetype);
+    if (!file) throw new BadRequestException('A photo or video is required.');
+    if (IMAGE_TYPES.has(file.mimetype) && file.size > MAX_IMAGE_BYTES) {
+      throw new BadRequestException('Photos must be under 5 MB.');
+    }
+    return this.gallery.create(dto, file);
   }
 
   @UseGuards(JwtAuthGuard)

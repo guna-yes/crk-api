@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, Types, mongo } from 'mongoose';
 import { randomUUID } from 'crypto';
 import { GalleryItem } from './gallery.entity';
 import {
@@ -12,14 +12,24 @@ import {
   UpdateGalleryItemDto,
 } from './dto/gallery.dto';
 
-const PUBLIC_PROJECTION = '-_id -imageData -imageMimeType';
+const PUBLIC_PROJECTION =
+  '-_id -imageData -imageMimeType -videoFileId -videoMimeType';
+
+type StoredItem = Omit<GalleryItem, 'imageUrl' | 'videoUrl'>;
 
 @Injectable()
 export class GalleryService implements OnModuleInit {
   constructor(
     @InjectModel(GalleryItemSchemaClass.name)
     private readonly model: Model<GalleryItemDocument>,
+    @InjectConnection() private readonly connection: Connection,
   ) {}
+
+  private bucket(): mongo.GridFSBucket {
+    return new mongo.GridFSBucket(this.connection.db!, {
+      bucketName: 'gallery_videos',
+    });
+  }
 
   async onModuleInit(): Promise<void> {
     await this.model
@@ -27,10 +37,13 @@ export class GalleryService implements OnModuleInit {
       .exec();
   }
 
-  private withUrl(
-    item: Omit<GalleryItem, 'imageUrl'>,
-  ): GalleryItem {
-    return { ...item, imageUrl: `/api/gallery/${item.id}/image` };
+  private withUrl(item: StoredItem): GalleryItem {
+    const isVideo = item.mediaType === 'video';
+    return {
+      ...item,
+      imageUrl: isVideo ? '' : `/api/gallery/${item.id}/image`,
+      videoUrl: isVideo ? `/api/gallery/${item.id}/video` : null,
+    };
   }
 
   async findAll(section?: string): Promise<GalleryItem[]> {
@@ -38,44 +51,100 @@ export class GalleryService implements OnModuleInit {
       .find(section ? { section } : {})
       .select(PUBLIC_PROJECTION)
       .sort({ section: 1, order: 1 })
-      .lean<Omit<GalleryItem, 'imageUrl'>[]>()
+      .lean<StoredItem[]>()
       .exec();
     return items.map((i) => this.withUrl(i));
   }
 
   async create(
     dto: CreateGalleryItemDto,
-    imageData: Buffer,
-    imageMimeType: string,
+    file: { buffer: Buffer; mimetype: string },
   ): Promise<GalleryItem> {
     const section = dto.section ?? 'work';
-    const last = await this.model.findOne({ section }).sort({ order: -1 }).exec();
-    const item = {
-      id: `g_${randomUUID()}`,
+    const last = await this.model
+      .findOne({ section })
+      .sort({ order: -1 })
+      .exec();
+    const id = `g_${randomUUID()}`;
+    const item: StoredItem = {
+      id,
       title: dto.title ?? '',
       caption: dto.caption ?? '',
       order: (last?.order ?? -1) + 1,
       section,
+      mediaType: file.mimetype.startsWith('video/') ? 'video' : 'image',
     };
-    await this.model.create({ ...item, imageData, imageMimeType });
-    return this.withUrl(item as Omit<GalleryItem, 'imageUrl'>);
+    if (item.mediaType === 'video') {
+      const videoFileId = await this.storeVideo(id, file);
+      await this.model.create({
+        ...item,
+        videoFileId,
+        videoMimeType: file.mimetype,
+      });
+    } else {
+      await this.model.create({
+        ...item,
+        imageData: file.buffer,
+        imageMimeType: file.mimetype,
+      });
+    }
+    return this.withUrl(item);
+  }
+
+  private storeVideo(
+    id: string,
+    file: { buffer: Buffer; mimetype: string },
+  ): Promise<Types.ObjectId> {
+    return new Promise((resolve, reject) => {
+      const stream = this.bucket().openUploadStream(id);
+      stream.on('error', reject);
+      stream.on('finish', () => resolve(stream.id as Types.ObjectId));
+      stream.end(file.buffer);
+    });
   }
 
   async update(id: string, dto: UpdateGalleryItemDto): Promise<GalleryItem> {
     const updated = await this.model
       .findOneAndUpdate({ id }, dto, { new: true })
       .select(PUBLIC_PROJECTION)
-      .lean<Omit<GalleryItem, 'imageUrl'>>()
+      .lean<StoredItem>()
       .exec();
     if (!updated) throw new NotFoundException(`Gallery item ${id} not found`);
     return this.withUrl(updated);
   }
 
   async remove(id: string): Promise<void> {
-    const result = await this.model.deleteOne({ id }).exec();
-    if (result.deletedCount === 0) {
-      throw new NotFoundException(`Gallery item ${id} not found`);
+    const item = await this.model.findOne({ id }).select('videoFileId').exec();
+    if (!item) throw new NotFoundException(`Gallery item ${id} not found`);
+    if (item.videoFileId) {
+      await this.bucket()
+        .delete(item.videoFileId)
+        .catch(() => undefined);
     }
+    await this.model.deleteOne({ id }).exec();
+  }
+
+  /** Looks up a stored video so the controller can stream it (with ranges). */
+  async getVideo(id: string): Promise<{
+    fileId: Types.ObjectId;
+    length: number;
+    mimeType: string;
+    bucket: mongo.GridFSBucket;
+  } | null> {
+    const item = await this.model
+      .findOne({ id })
+      .select('videoFileId videoMimeType')
+      .exec();
+    if (!item?.videoFileId) return null;
+    const bucket = this.bucket();
+    const [file] = await bucket.find({ _id: item.videoFileId }).toArray();
+    if (!file) return null;
+    return {
+      fileId: item.videoFileId,
+      length: file.length,
+      mimeType: item.videoMimeType ?? 'video/mp4',
+      bucket,
+    };
   }
 
   async reorder(ids: string[]): Promise<GalleryItem[]> {
@@ -92,7 +161,7 @@ export class GalleryService implements OnModuleInit {
       .findOne({ id })
       .select('imageData imageMimeType')
       .exec();
-    if (!item) return null;
+    if (!item?.imageData || !item.imageMimeType) return null;
     return { data: item.imageData, mimeType: item.imageMimeType };
   }
 }

@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
 
 export type GalleryItemDocument = HydratedDocument<GalleryItemSchemaClass>;
 
@@ -20,11 +20,20 @@ export class GalleryItemSchemaClass {
   @Prop({ default: 'work', index: true })
   section!: string;
 
-  @Prop({ type: Buffer, required: true })
-  imageData!: Buffer;
+  @Prop({ default: 'image' })
+  mediaType!: string;
 
-  @Prop({ required: true })
-  imageMimeType!: string;
+  @Prop({ type: Buffer, default: null })
+  imageData!: Buffer | null;
+
+  @Prop({ type: String, default: null })
+  imageMimeType!: string | null;
+
+  @Prop({ type: Types.ObjectId, default: null })
+  videoFileId!: Types.ObjectId | null;
+
+  @Prop({ type: String, default: null })
+  videoMimeType!: string | null;
 }
 
 export const GalleryItemSchema = SchemaFactory.createForClass(
