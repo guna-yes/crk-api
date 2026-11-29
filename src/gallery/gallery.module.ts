@@ -7,6 +7,7 @@ import {
   GalleryItemSchemaClass,
 } from './schemas/gallery-item.schema';
 import { AuthModule } from '../auth/auth.module';
+import { R2Storage } from '../media/r2-storage';
 
 @Module({
   imports: [
@@ -16,6 +17,6 @@ import { AuthModule } from '../auth/auth.module';
     AuthModule,
   ],
   controllers: [GalleryController],
-  providers: [GalleryService],
+  providers: [GalleryService, R2Storage],
 })
 export class GalleryModule {}

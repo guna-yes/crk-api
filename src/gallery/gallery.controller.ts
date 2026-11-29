@@ -104,6 +104,14 @@ export class GalleryController {
     return this.gallery.reorder(dto.ids);
   }
 
+  /** Rewrites gallery.json, for when publishing failed after a change. */
+  @UseGuards(JwtAuthGuard)
+  @Post('republish')
+  async republish(): Promise<{ success: true }> {
+    await this.gallery.republish();
+    return { success: true };
+  }
+
   @UseGuards(JwtAuthGuard)
   @Patch(':id')
   update(

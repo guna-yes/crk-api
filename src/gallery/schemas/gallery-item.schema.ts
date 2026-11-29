@@ -23,6 +23,10 @@ export class GalleryItemSchemaClass {
   @Prop({ default: 'image' })
   mediaType!: string;
 
+  /** Object key in R2. Null while the media is only in MongoDB. */
+  @Prop({ type: String, default: null })
+  mediaKey!: string | null;
+
   @Prop({ type: Buffer, default: null })
   imageData!: Buffer | null;
 
