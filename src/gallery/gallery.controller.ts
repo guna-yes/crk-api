@@ -93,7 +93,7 @@ export class GalleryController {
   ): Promise<GalleryItem> {
     if (!file) throw new BadRequestException('A photo or video is required.');
     if (IMAGE_TYPES.has(file.mimetype) && file.size > MAX_IMAGE_BYTES) {
-      throw new BadRequestException('Photos must be under 5 MB.');
+      throw new BadRequestException('Photos must be under 15 MB.');
     }
     return this.gallery.create(dto, file);
   }
