@@ -17,17 +17,21 @@ import { LoginDto } from './dto/login.dto';
 
 const SALT_ROUNDS = 10;
 
+// @Injectable() marks this class as a NestJS provider managed by the DI container.
+// OnModuleInit runs once on startup after this module's dependencies are ready.
 @Injectable()
 export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
 
   constructor(
+    // @InjectModel injects the Mongoose Model registered in AuthModule.
     @InjectModel(AdminUserSchemaClass.name)
     private readonly adminUserModel: Model<AdminUserDocument>,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
   ) {}
 
+  /** Seeds a default admin account on first run if none exists yet. */
   async onModuleInit(): Promise<void> {
     const count = await this.adminUserModel.countDocuments().exec();
     if (count > 0) return;

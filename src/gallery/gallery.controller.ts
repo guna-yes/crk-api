@@ -31,6 +31,8 @@ import {
 } from './gallery-media.multer';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
+// Routes under /api/gallery: public GET endpoints for the storefront,
+// and JWT-protected write endpoints for the admin panel.
 @Controller('gallery')
 export class GalleryController {
   constructor(private readonly gallery: GalleryService) {}
@@ -84,6 +86,8 @@ export class GalleryController {
       .pipe(res);
   }
 
+  // @UseGuards protects this route with JWT auth; FileInterceptor parses
+  // multipart/form-data field 'image' into @UploadedFile() using Multer.
   @UseGuards(JwtAuthGuard)
   @Post()
   @UseInterceptors(FileInterceptor('image', galleryMediaMulterOptions))

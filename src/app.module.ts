@@ -7,9 +7,13 @@ import { LeadsModule } from './leads/leads.module';
 import { AuthModule } from './auth/auth.module';
 import { GalleryModule } from './gallery/gallery.module';
 
+// Root NestJS module: wires together global configuration, the MongoDB connection,
+// and each domain feature module (Auth, Products, Leads, Gallery).
 @Module({
   imports: [
+    // Loads .env into ConfigService and makes it available across all modules without re-importing.
     ConfigModule.forRoot({ isGlobal: true }),
+    // Async setup lets us inject ConfigService so MONGODB_URI is read after env loading.
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -19,6 +23,7 @@ import { GalleryModule } from './gallery/gallery.module';
         ),
       }),
     }),
+    // Feature modules encapsulate their own controllers, services, and Mongoose schemas.
     AuthModule,
     ProductsModule,
     LeadsModule,

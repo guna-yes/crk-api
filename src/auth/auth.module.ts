@@ -12,12 +12,15 @@ import {
   AdminUserSchemaClass,
 } from './schemas/admin-user.schema';
 
+// Auth feature module: owns admin login, JWT signing/verification, and the JwtAuthGuard.
 @Module({
   imports: [
+    // Registers the AdminUser Mongoose collection so AuthService can @InjectModel() it.
     MongooseModule.forFeature([
       { name: AdminUserSchemaClass.name, schema: AdminUserSchema },
     ]),
     PassportModule,
+    // Configures JwtService asynchronously using JWT_SECRET from ConfigService.
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -28,6 +31,7 @@ import {
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy, JwtAuthGuard],
+  // Export JwtAuthGuard so other modules (e.g. GalleryModule) can protect their routes.
   exports: [JwtAuthGuard],
 })
 export class AuthModule {}
