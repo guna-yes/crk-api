@@ -13,7 +13,11 @@ import { BillcraftModule } from './billcraft/billcraft.module';
 @Module({
   imports: [
     // Loads .env into ConfigService and makes it available across all modules without re-importing.
-    ConfigModule.forRoot({ isGlobal: true }),
+    // ENV_FILE picks the settings file (`npm run prod` uses .env_prod). Render sets real env vars.
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: process.env.ENV_FILE ?? '.env',
+    }),
     // Async setup lets us inject ConfigService so MONGODB_URI is read after env loading.
     MongooseModule.forRootAsync({
       inject: [ConfigService],
