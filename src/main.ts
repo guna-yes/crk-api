@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
@@ -10,9 +10,21 @@ async function bootstrap() {
   // NestFactory builds the DI container starting from the root AppModule.
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  if (allowedOrigins.length === 0) {
+    Logger.warn(
+      'ALLOWED_ORIGINS is not set; allowing all CORS origins. Set ALLOWED_ORIGINS in production.',
+      'Bootstrap',
+    );
+  }
+
   // Allow browser requests from the storefront and admin frontends.
   app.enableCors({
-    origin: true,
+    origin: allowedOrigins.length > 0 ? allowedOrigins : true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Accept', 'Authorization'],
   });
