@@ -6,6 +6,7 @@ import { ProductsModule } from './products/products.module';
 import { LeadsModule } from './leads/leads.module';
 import { AuthModule } from './auth/auth.module';
 import { GalleryModule } from './gallery/gallery.module';
+import { BillcraftModule } from './billcraft/billcraft.module';
 
 // Root NestJS module: wires together global configuration, the MongoDB connection,
 // and each domain feature module (Auth, Products, Leads, Gallery).
@@ -28,6 +29,7 @@ import { GalleryModule } from './gallery/gallery.module';
     ProductsModule,
     LeadsModule,
     GalleryModule,
+    BillcraftModule,
   ],
   controllers: [AppController],
   providers: [],

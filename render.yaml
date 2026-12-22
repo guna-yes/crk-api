@@ -24,3 +24,7 @@ services:
         sync: false
       - key: R2_PUBLIC_URL
         sync: false
+      - key: BILLCRAFT_API_URL
+        sync: false
+      - key: BILLCRAFT_API_KEY
+        sync: false

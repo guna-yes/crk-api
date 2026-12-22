@@ -13,7 +13,7 @@ async function bootstrap() {
   // Allow browser requests from the storefront and admin frontends.
   app.enableCors({
     origin: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Accept', 'Authorization'],
   });
 
